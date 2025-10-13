@@ -193,14 +193,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - Built with Electron for cross-platform compatibility
 - Uses modern web technologies for optimal performance
 
-## Support
-
-If you encounter any issues or have questions:
-
-1. Check the troubleshooting section above
-2. Search existing issues on GitHub
-3. Create a new issue with detailed information about your problem
-
 ---
 
 **Note**: This application requires valid API keys from supported providers. Make sure to keep your API keys secure and never share them publicly. 
