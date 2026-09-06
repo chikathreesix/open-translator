@@ -19,7 +19,7 @@
     "electron-builder": "^24.0.0"
   },
   "dependencies": {
-    "axios": "^1.6.0"
+    "axios": "^1.18.0"
   },
   "build": {
     "appId": "com.example.open-translator",
