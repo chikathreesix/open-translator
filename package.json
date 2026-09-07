@@ -27,6 +27,7 @@
     "directories": {
       "output": "dist"
     },
+    "icon": "icon.svg",
     "files": [
       "main.js",
       "renderer.js",
