@@ -57,12 +57,14 @@ class OpenTranslator {
         const charCount = document.getElementById('charCount');
 
         sourceText.addEventListener('input', (e) => {
+            if (e.target.value.length > 5000) {
+                e.target.value = e.target.value.substring(0, 5000);
+            }
             const length = e.target.value.length;
             charCount.textContent = length;
             
-            if (length > 5000) {
+            if (length >= 5000) {
                 charCount.style.color = '#ff6b6b';
-                e.target.value = e.target.value.substring(0, 5000);
             } else {
                 charCount.style.color = '#999';
             }
