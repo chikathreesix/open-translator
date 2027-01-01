@@ -29,7 +29,6 @@
     "directories": {
       "output": "dist"
     },
-    "icon": "icon.svg",
     "files": [
       "main.js",
       "muse-tr.js",
@@ -43,6 +42,7 @@
       "styles.css",
       "settings.css",
       "package.json",
+      "assets/trayTemplate*.png",
       "node_modules/**/*",
       "!node_modules/koffi/{src,vendor,doc}/**"
     ],
@@ -51,6 +51,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "assets/icon.icns",
       "target": [
         {
           "target": "zip",
@@ -76,10 +77,12 @@
       ]
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "assets/icon.png"
     },
     "linux": {
-      "target": "AppImage"
+      "target": "AppImage",
+      "icon": "assets/icon.png"
     }
   }
 }

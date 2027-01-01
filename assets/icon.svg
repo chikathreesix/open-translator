@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#667eea"/>
+      <stop offset="1" stop-color="#764ba2"/>
+    </linearGradient>
+    <path id="front" d="M546 440H762a96 96 0 0 1 96 96V700a96 96 0 0 1-96 96H760V872L676 796H546a96 96 0 0 1-96-96V536a96 96 0 0 1 96-96Z"/>
+    <!-- Cuts a gap around the front bubble -->
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <use href="#front" fill="#000" stroke="#000" stroke-width="52" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#background)"/>
+
+  <!-- Back bubble with "A" -->
+  <g mask="url(#gap)">
+    <path fill="#352a6e" d="M262 180H506a96 96 0 0 1 96 96V448a96 96 0 0 1-96 96H348L264 620V544H262a96 96 0 0 1-96-96V276a96 96 0 0 1 96-96Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M236 446L324 244L412 446M269 376H379"/>
+  </g>
+
+  <!-- Front bubble with the hiragana "a" -->
+  <use href="#front" fill="#fff"/>
+  <g fill="none" stroke="#5b3f9e" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M552 545C610 552 690 546 752 530"/>
+    <path d="M630 494C620 570 622 660 652 738"/>
+    <path d="M704 586C680 664 612 744 568 728C528 710 548 640 618 612C700 582 772 612 768 668C765 712 730 736 686 744"/>
+  </g>
+</svg>

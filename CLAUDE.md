@@ -41,6 +41,7 @@ The application follows a standard Electron architecture with three main process
 - Manages settings persistence in userData directory
 - Implements translation logic with API calls to different providers
 - Handles global shortcuts and menu creation
+- Keeps the app in the macOS menu bar (see below)
 - Runs the Cmd+C+C watcher and hands the copied text to the main window
 
 ### Renderer Processes
@@ -63,8 +64,21 @@ The application follows a standard Electron architecture with three main process
 ### Cmd+C+C (`double-copy.js`, macOS only)
 - Polls the Cmd key state and `NSPasteboard.changeCount` through `koffi` every 30ms. Do not replace it with `globalShortcut` on Cmd+C, which swallows the normal copy
 - `createDoubleCopyDetector()` is a pure state machine. `createNativeInput()` holds the FFI and returns null when it is not available, in which case the app runs without the shortcut
-- The renderer sends `renderer-ready` once its listeners are set up. Text copied while the window is closed waits for that message
+- The renderer sends `renderer-ready` once its listeners are set up. Text copied while the window is not loaded waits for that message
 - `koffi` stays on 2.x because that package includes the binaries for both arm64 and x64. Version 3 installs only the one for the current machine, which breaks the other mac build
+
+### Menu Bar App (macOS only)
+- Closing the main window hides it and the Dock icon (`closeToMenuBar()`). Only `isQuitting`, set in `before-quit`, lets it really close. Cmd+Q closes to the menu bar, and Option+Cmd+Q quits
+- Always show the window with `showMainWindow()`. It also brings the Dock icon back and handles minimized and missing windows
+- Change the Dock icon only through `setDockIconVisible()`. Electron ignores a `dock.hide()` that comes within a second after `dock.show()`, so this function checks again later
+- Open the settings with `openSettings()`. They are a sheet of the main window, which must be visible and not minimized
+- Save settings with `writeSettings()`, which also updates the watcher, the tray checkbox and an open settings window
+- A single instance lock is held per userData directory, so tests need their own `--user-data-dir`
+- Windows and Linux have no tray, and closing the window quits
+
+### Icons (`assets/`)
+- `icon.svg` and `trayTemplate.svg` are the sources. The PNG and ICNS files are rendered from them, so update all of them together
+- The letters are drawn as strokes, so no font is needed. The tray file names must keep `Template`, which makes macOS adapt the color to the menu bar
 
 ### Settings Management
 - Settings stored as JSON in Electron's userData directory
@@ -88,6 +102,7 @@ All renderer-to-main communication happens through exposed APIs:
 - `muse-tr.js` - Prompt, streaming and errors for Muse Glimmer on LM Studio
 - `double-copy.js` - Cmd+C+C detection
 - `shortcut-text.js` - Pure text helpers for Cmd+C+C, shared by the main process and the main window
+- `assets/` - App icon and menu bar icon
 - `test/` - Unit tests
 - `renderer.js` - Main window UI logic (OpenTranslator class)
 - `settings.js` - Settings window logic (SettingsManager class)  

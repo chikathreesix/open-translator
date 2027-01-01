@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onTranslateShortcut: (callback) => ipcRenderer.on('translate-shortcut', (event, data) => callback(data)),
   rendererReady: () => ipcRenderer.send('renderer-ready'),
   onFocusInput: (callback) => ipcRenderer.on('focus-input', callback),
+  onDoubleCopyChanged: (callback) => ipcRenderer.on('double-copy-changed', (event, enabled) => callback(enabled)),
   onSettingsClosed: (callback) => ipcRenderer.on('settings-closed', callback),
   openSettings: () => ipcRenderer.invoke('open-settings')
 });

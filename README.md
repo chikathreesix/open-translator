@@ -8,6 +8,7 @@ A modern, Electron-based translation application that works with any LLM model. 
 
 - 🏠 **Local Translation**: Muse Glimmer 1.5 through LM Studio, with no API key and streamed output
 - ⌘ **Cmd+C+C**: Translate the selected text from any app, like DeepL (macOS)
+- 📌 **Menu Bar App**: Stays in the menu bar after you close the window, so Cmd+C+C always works (macOS)
 - 🚀 **Multi-Provider Support**: Works with OpenAI GPT models, Anthropic Claude, or custom API endpoints
 - 🎨 **Modern UI**: Clean, intuitive interface inspired by DeepL
 - ⚡ **Fast Translation**: Real-time translation with keyboard shortcuts
@@ -98,14 +99,24 @@ If you used an earlier version, your saved provider stays selected. Choose Muse 
 
 OpenTranslator comes to the front with the text filled in and translates it immediately. The source language is detected, and Japanese and English flip automatically: Japanese text goes to English when the target is Japanese, and text in Latin letters goes to Japanese when the target is English. Any other text uses the selected target.
 
-The app must be running, but its window can be closed. No Accessibility permission is needed, because the app only checks whether `Cmd` is down and whether the clipboard changed. For the same reason, any two clipboard changes while `Cmd` stays down count, for example `Cmd+C` followed by `Cmd+X`. Turn the shortcut off with "Translate with Cmd+C+C" in the settings.
+The app must be running, but its window can be closed (see [Menu Bar](#menu-bar-macos)). No Accessibility permission is needed, because the app only checks whether `Cmd` is down and whether the clipboard changed. For the same reason, any two clipboard changes while `Cmd` stays down count, for example `Cmd+C` followed by `Cmd+X`. Turn the shortcut off with "Translate with Cmd+C+C" in the settings or in the menu bar icon.
+
+### Menu Bar (macOS)
+
+Closing the window, or pressing `Cmd + Q`, does not quit the app. It disappears from the Dock and stays in the menu bar, so Cmd+C+C keeps working. Your text and languages are kept until you open the window again.
+
+Click the menu bar icon to open the window, turn Cmd+C+C on or off, open the settings, or quit. To quit completely, use "Quit OpenTranslator" there or press `Option + Cmd + Q`.
+
+On Windows and Linux, closing the window quits the app.
 
 ### Keyboard Shortcuts
 
 - `Cmd + C + C` - Translate the selected text from any app (macOS)
 - `Cmd/Ctrl + ,` - Open Settings
 - `Cmd/Ctrl + Enter` - Translate text
-- `Cmd/Ctrl + Shift + T` - Focus on input field (global shortcut)
+- `Cmd/Ctrl + Shift + T` - Show the window and focus on the input field (global shortcut)
+- `Cmd + W` or `Cmd + Q` - Close to the menu bar (macOS)
+- `Option + Cmd + Q` - Quit (macOS)
 
 ### Features
 
@@ -132,6 +143,7 @@ deepl-copy/
 ├── settings.html        # Settings window HTML
 ├── styles.css           # Main window styles
 ├── settings.css         # Settings window styles
+├── assets/              # App icon and menu bar icon
 ├── test/                # Unit tests
 └── package.json         # Project configuration
 ```

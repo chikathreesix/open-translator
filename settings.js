@@ -24,6 +24,11 @@ class SettingsManager {
         await this.loadSettings();
         this.setupEventListeners();
         this.populateForm();
+
+        // The same option can be changed in the menu bar while this window is open
+        window.electronAPI.onDoubleCopyChanged((enabled) => {
+            document.getElementById('doubleCopyTranslate').checked = enabled;
+        });
     }
 
     async loadSettings() {
