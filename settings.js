@@ -1,6 +1,7 @@
 class SettingsManager {
     constructor() {
         this.settings = {};
+        this.selectedModel = ''; // kept here because the model list changes with the provider
         this.defaultLanguages = [
             { code: 'auto', name: 'Detect language', enabled: true },
             { code: 'en', name: 'English', enabled: true },
@@ -23,6 +24,11 @@ class SettingsManager {
         await this.loadSettings();
         this.setupEventListeners();
         this.populateForm();
+
+        // The same option can be changed in the menu bar while this window is open
+        window.electronAPI.onDoubleCopyChanged((enabled) => {
+            document.getElementById('doubleCopyTranslate').checked = enabled;
+        });
     }
 
     async loadSettings() {
@@ -57,6 +63,10 @@ class SettingsManager {
 
         apiKey.addEventListener('input', () => {
             this.updateTestButton();
+        });
+
+        model.addEventListener('change', () => {
+            this.selectedModel = model.value;
         });
 
         testConnection.addEventListener('click', () => {
@@ -95,9 +105,14 @@ class SettingsManager {
             apiKey: document.getElementById('apiKey'),
             model: document.getElementById('model'),
             apiUrl: document.getElementById('apiUrl'),
+            museUrl: document.getElementById('museUrl'),
+            museModel: document.getElementById('museModel'),
+            doubleCopyTranslate: document.getElementById('doubleCopyTranslate'),
             autoTranslate: document.getElementById('autoTranslate'),
             saveHistory: document.getElementById('saveHistory')
         };
+
+        this.selectedModel = this.settings.model || '';
 
         if (this.settings.apiProvider) {
             elements.apiProvider.value = this.settings.apiProvider;
@@ -108,13 +123,15 @@ class SettingsManager {
             elements.apiKey.value = this.settings.apiKey;
         }
 
-        if (this.settings.model) {
-            elements.model.value = this.settings.model;
-        }
-
         if (this.settings.apiUrl) {
             elements.apiUrl.value = this.settings.apiUrl;
         }
+
+        elements.museUrl.value = this.settings.museUrl;
+        elements.museModel.value = this.settings.museModel;
+        elements.doubleCopyTranslate.checked = this.settings.doubleCopyTranslate;
+        document.getElementById('doubleCopyGroup').style.display =
+            window.electronAPI.platform === 'darwin' ? 'block' : 'none';
 
         elements.autoTranslate.checked = this.settings.autoTranslate || false;
         elements.saveHistory.checked = this.settings.saveHistory || false;
@@ -162,7 +179,11 @@ class SettingsManager {
         const apiTest = document.getElementById('apiTest');
         const modelSelect = document.getElementById('model');
 
-        modelGroup.style.display = provider ? 'block' : 'none';
+        const isMuse = provider === 'muse-tr';
+
+        document.getElementById('museGroup').style.display = isMuse ? 'block' : 'none';
+        document.getElementById('apiKeyGroup').style.display = isMuse ? 'none' : 'block';
+        modelGroup.style.display = provider && !isMuse ? 'block' : 'none';
         apiUrlGroup.style.display = provider === 'custom' ? 'block' : 'none';
         apiTest.style.display = provider ? 'block' : 'none';
 
@@ -188,6 +209,10 @@ class SettingsManager {
                 break;
         }
 
+        if ([...modelSelect.options].some(option => option.value === this.selectedModel)) {
+            modelSelect.value = this.selectedModel;
+        }
+
         this.updateTestButton();
     }
 
@@ -206,7 +231,7 @@ class SettingsManager {
         const apiKey = document.getElementById('apiKey').value;
         const testBtn = document.getElementById('testConnection');
         
-        testBtn.disabled = !apiProvider || !apiKey;
+        testBtn.disabled = !apiProvider || (apiProvider !== 'muse-tr' && !apiKey);
     }
 
     async testConnection() {
@@ -233,7 +258,11 @@ class SettingsManager {
 
         } catch (error) {
             testResult.className = 'test-result error';
-            testResult.textContent = `✗ Connection failed: ${error.message}`;
+            // Drop the prefix that Electron adds, so the local server's hint is easy to read.
+            const message = document.getElementById('apiProvider').value === 'muse-tr'
+                ? error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+                : error.message;
+            testResult.textContent = `✗ Connection failed: ${message}`;
             testResult.style.display = 'block';
         } finally {
             testBtn.disabled = false;
@@ -254,11 +283,17 @@ class SettingsManager {
             }
         });
 
+        const apiProvider = document.getElementById('apiProvider').value;
+
         return {
-            apiProvider: document.getElementById('apiProvider').value,
+            apiProvider: apiProvider,
             apiKey: document.getElementById('apiKey').value,
-            model: document.getElementById('model').value,
+            // The muse-tr model is stored separately, so keep the model of the other providers.
+            model: apiProvider === 'muse-tr' ? this.selectedModel : document.getElementById('model').value,
             apiUrl: document.getElementById('apiUrl').value,
+            museUrl: document.getElementById('museUrl').value.trim(),
+            museModel: document.getElementById('museModel').value.trim(),
+            doubleCopyTranslate: document.getElementById('doubleCopyTranslate').checked,
             autoTranslate: document.getElementById('autoTranslate').checked,
             saveHistory: document.getElementById('saveHistory').checked,
             languages: languages

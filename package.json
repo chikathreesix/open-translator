@@ -9,7 +9,8 @@
     "build": "electron-builder",
     "dist": "electron-builder --publish=never",
     "pack": "electron-builder --dir",
-    "clean-dist": "rm -rf dist/"
+    "clean-dist": "rm -rf dist/",
+    "test": "node --test test/*.test.js"
   },
   "keywords": ["electron", "translation", "llm"],
   "author": "Your Name",
@@ -19,7 +20,8 @@
     "electron-builder": "^24.0.0"
   },
   "dependencies": {
-    "axios": "^1.6.0"
+    "axios": "^1.6.0",
+    "koffi": "^2.16.4"
   },
   "build": {
     "appId": "com.example.open-translator",
@@ -27,9 +29,11 @@
     "directories": {
       "output": "dist"
     },
-    "icon": "icon.svg",
     "files": [
       "main.js",
+      "muse-tr.js",
+      "double-copy.js",
+      "shortcut-text.js",
       "renderer.js",
       "preload.js",
       "settings.js",
@@ -38,10 +42,16 @@
       "styles.css",
       "settings.css",
       "package.json",
-      "node_modules/**/*"
+      "assets/trayTemplate*.png",
+      "node_modules/**/*",
+      "!node_modules/koffi/{src,vendor,doc}/**"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/build/**"
     ],
     "mac": {
       "category": "public.app-category.productivity",
+      "icon": "assets/icon.icns",
       "target": [
         {
           "target": "zip",
@@ -67,10 +77,12 @@
       ]
     },
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "assets/icon.png"
     },
     "linux": {
-      "target": "AppImage"
+      "target": "AppImage",
+      "icon": "assets/icon.png"
     }
   }
 }

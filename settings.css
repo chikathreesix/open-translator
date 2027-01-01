@@ -73,6 +73,10 @@ body {
     box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
+.setting-group .second-label {
+    margin-top: 15px;
+}
+
 .input-group {
     position: relative;
 }
