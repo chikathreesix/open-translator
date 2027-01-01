@@ -1,6 +1,8 @@
 class OpenTranslator {
     constructor() {
         this.settings = {};
+        this.requestCount = 0;
+        this.activeRequest = null; // { id, partial } of the only request that may update the page
         this.defaultLanguages = [
             { code: 'auto', name: 'Detect language', enabled: true },
             { code: 'en', name: 'English', enabled: true },
@@ -34,7 +36,17 @@ class OpenTranslator {
             await this.loadSettings();
             this.populateLanguageSelectors();
             this.updateAPIStatus();
+            this.updateTranslateButton();
         });
+
+        window.electronAPI.onTranslationChunk(({ requestId, delta }) => {
+            if (this.activeRequest?.id !== requestId) return;
+            this.activeRequest.partial += delta;
+            document.getElementById('targetText').value = this.activeRequest.partial;
+        });
+
+        window.electronAPI.onTranslateShortcut((data) => this.translateCopiedText(data));
+        window.electronAPI.rendererReady();
     }
 
     async loadSettings() {
@@ -67,11 +79,7 @@ class OpenTranslator {
                 charCount.style.color = '#999';
             }
             
-            if (length > 0 && this.settings.apiKey) {
-                translateBtn.disabled = false;
-            } else {
-                translateBtn.disabled = true;
-            }
+            this.updateTranslateButton();
         });
 
         sourceText.addEventListener('keydown', (e) => {
@@ -83,6 +91,7 @@ class OpenTranslator {
         translateBtn.addEventListener('click', () => this.translateText());
         
         clearBtn.addEventListener('click', () => {
+            this.cancelTranslation();
             sourceText.value = '';
             targetText.value = '';
             charCount.textContent = '0';
@@ -102,6 +111,7 @@ class OpenTranslator {
             const targetLang = document.getElementById('targetLang');
             
             if (sourceLang.value !== 'auto') {
+                this.cancelTranslation();
                 const temp = sourceLang.value;
                 sourceLang.value = targetLang.value;
                 targetLang.value = temp;
@@ -119,49 +129,104 @@ class OpenTranslator {
         });
     }
 
-    async translateText() {
+    isConfigured() {
+        return this.settings.apiProvider === 'muse-tr' || Boolean(this.settings.apiKey);
+    }
+
+    updateTranslateButton() {
+        const hasText = document.getElementById('sourceText').value.length > 0;
+        document.getElementById('translateBtn').disabled = !hasText || !this.isConfigured();
+    }
+
+    setTranslating(translating) {
+        const translateBtn = document.getElementById('translateBtn');
+        translateBtn.disabled = translating;
+        translateBtn.querySelector('.btn-text').style.display = translating ? 'none' : 'inline';
+        translateBtn.querySelector('.btn-loading').style.display = translating ? 'inline-flex' : 'none';
+    }
+
+    cancelTranslation() {
+        if (!this.activeRequest) return;
+        this.activeRequest = null;
+        window.electronAPI.cancelTranslation();
+        this.setTranslating(false);
+        this.updateStatus('');
+    }
+
+    // Cmd+C+C: `text` is what the user copied in another app, already cut to the limit.
+    translateCopiedText({ text, truncated }) {
+        const sourceText = document.getElementById('sourceText');
+        const targetLang = document.getElementById('targetLang');
+        const enabled = [...targetLang.options].map(option => option.value);
+
+        sourceText.value = text;
+        sourceText.scrollTop = 0;
+        document.getElementById('targetText').value = '';
+        document.getElementById('charCount').textContent = text.length;
+        document.getElementById('charCount').style.color = '#999';
+        if (document.querySelector('#sourceLang option[value="auto"]')) {
+            document.getElementById('sourceLang').value = 'auto';
+        }
+        targetLang.value = resolveShortcutTarget(text, targetLang.value, enabled);
+        this.updateTranslateButton();
+
+        this.translateText({
+            // Always detect, even when "Detect language" is turned off and cannot be selected.
+            sourceLang: 'auto',
+            note: truncated ? ` (only the first ${MAX_TEXT_LENGTH} characters)` : ''
+        });
+    }
+
+    async translateText({ sourceLang = document.getElementById('sourceLang').value, note = '' } = {}) {
         const sourceText = document.getElementById('sourceText').value.trim();
         const targetText = document.getElementById('targetText');
-        const translateBtn = document.getElementById('translateBtn');
-        const btnText = translateBtn.querySelector('.btn-text');
-        const btnLoading = translateBtn.querySelector('.btn-loading');
         
         if (!sourceText) return;
         
-        if (!this.settings.apiKey) {
+        if (!this.isConfigured()) {
             this.updateStatus('Please configure API key in settings');
             this.openSettings();
             return;
         }
 
+        // The time keeps ids unique after a page reload, when the counter starts again.
+        this.requestCount += 1;
+        const request = { id: `${Date.now()}-${this.requestCount}`, partial: '' };
+        this.activeRequest = request;
+
         try {
-            translateBtn.disabled = true;
-            btnText.style.display = 'none';
-            btnLoading.style.display = 'inline-flex';
+            this.setTranslating(true);
             
-            const sourceLang = document.getElementById('sourceLang').value;
             const targetLang = document.getElementById('targetLang').value;
             
-            this.updateStatus('Translating...');
+            this.updateStatus(`Translating...${note}`);
             
             const translation = await window.electronAPI.translateText({
+                requestId: request.id,
                 text: sourceText,
                 sourceLang: sourceLang === 'auto' ? 'auto-detect' : this.getLanguageName(sourceLang),
                 targetLang: this.getLanguageName(targetLang),
                 settings: this.settings
             });
             
+            if (this.activeRequest !== request) return;
             targetText.value = translation;
-            this.updateStatus(`Translated from ${this.getLanguageName(sourceLang)} to ${this.getLanguageName(targetLang)}`);
+            this.updateStatus(`Translated from ${this.getLanguageName(sourceLang)} to ${this.getLanguageName(targetLang)}${note}`);
             
         } catch (error) {
+            if (this.activeRequest !== request) return;
             console.error('Translation error:', error);
-            this.updateStatus(`Translation failed: ${error.message}`);
+            // Drop the prefix that Electron adds, so the local server's hint is easy to read.
+            const message = this.settings.apiProvider === 'muse-tr'
+                ? error.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
+                : error.message;
+            this.updateStatus(`Translation failed: ${message}`);
             targetText.value = '';
         } finally {
-            translateBtn.disabled = false;
-            btnText.style.display = 'inline';
-            btnLoading.style.display = 'none';
+            if (this.activeRequest === request) {
+                this.activeRequest = null;
+                this.setTranslating(false);
+            }
         }
     }
 
@@ -205,6 +270,8 @@ class OpenTranslator {
             targetLang.value = currentTarget;
         } else {
             targetLang.value = 'en';
+            // English can be turned off in the settings
+            if (!targetLang.value) targetLang.selectedIndex = 0;
         }
     }
 
@@ -220,7 +287,10 @@ class OpenTranslator {
 
     updateAPIStatus() {
         const apiStatus = document.getElementById('apiStatus');
-        if (this.settings.apiKey && this.settings.apiProvider) {
+        if (this.settings.apiProvider === 'muse-tr') {
+            apiStatus.textContent = 'Ready (muse-tr)';
+            apiStatus.className = 'api-status connected';
+        } else if (this.settings.apiKey && this.settings.apiProvider) {
             apiStatus.textContent = `Connected (${this.settings.apiProvider})`;
             apiStatus.className = 'api-status connected';
         } else {

@@ -16,7 +16,7 @@
             <div class="setting-group">
                 <label for="apiProvider">API Provider:</label>
                 <select id="apiProvider">
-                    <option value="">Select a provider...</option>
+                    <option value="muse-tr">Muse Glimmer (local, muse-tr)</option>
                     <option value="openai">OpenAI (ChatGPT)</option>
                     <option value="anthropic">Anthropic (Claude)</option>
                     <option value="custom">Custom API</option>
@@ -24,7 +24,16 @@
                 <small class="help-text">Choose your preferred AI translation service</small>
             </div>
 
-            <div class="setting-group">
+            <div class="setting-group" id="museGroup" style="display: none;">
+                <label for="museUrl">LM Studio Server URL:</label>
+                <input type="url" id="museUrl" placeholder="http://127.0.0.1:1234">
+                <small class="help-text">Start the server with "lms server start". No API key is needed</small>
+                <label for="museModel" class="second-label">Model:</label>
+                <input type="text" id="museModel" placeholder="meta/muse-glimmer-1.5">
+                <small class="help-text">Another model works only if it uses the Muse Glimmer chat format</small>
+            </div>
+
+            <div class="setting-group" id="apiKeyGroup">
                 <label for="apiKey">API Key:</label>
                 <div class="input-group">
                     <input type="password" id="apiKey" placeholder="Enter your API key...">
@@ -45,6 +54,14 @@
                 <label for="apiUrl">Custom API URL:</label>
                 <input type="url" id="apiUrl" placeholder="https://api.example.com/v1/chat/completions">
                 <small class="help-text">Enter the full API endpoint URL</small>
+            </div>
+
+            <div class="setting-group" id="doubleCopyGroup" style="display: none;">
+                <label>
+                    <input type="checkbox" id="doubleCopyTranslate">
+                    Translate with Cmd+C+C
+                </label>
+                <small class="help-text">Hold Cmd and press C twice in any app to translate the selected text</small>
             </div>
 
             <div class="setting-group">

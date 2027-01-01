@@ -1,9 +1,16 @@
-const { app, BrowserWindow, Menu, globalShortcut, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, globalShortcut, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const museTr = require('./muse-tr');
+const { watchDoubleCopy } = require('./double-copy');
+const { limitText } = require('./shortcut-text');
 
 let mainWindow;
 let settingsWindow;
+let mainWindowReady = false; // true once the page listens for IPC messages
+let pendingShortcutText = null;
+let stopDoubleCopy = null;
+const museRequests = new Map(); // webContents id -> AbortController of its latest request
 
 const createMainWindow = () => {
   mainWindow = new BrowserWindow({
@@ -18,6 +25,11 @@ const createMainWindow = () => {
     },
     titleBarStyle: 'hiddenInset',
     show: false
+  });
+
+  mainWindowReady = false;
+  mainWindow.webContents.on('did-start-loading', () => {
+    mainWindowReady = false;
   });
 
   mainWindow.loadFile('index.html');
@@ -65,8 +77,58 @@ const createSettingsWindow = () => {
   });
 };
 
+const bringToFront = () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  app.focus({ steal: true });
+};
+
+const sendPendingShortcutText = () => {
+  if (!pendingShortcutText || !mainWindow || !mainWindowReady) return;
+  mainWindow.webContents.send('translate-shortcut', pendingShortcutText);
+  pendingShortcutText = null;
+};
+
+// The change count goes up when an app clears the clipboard, slightly before it writes the
+// new text, so an empty clipboard is read again for a short time.
+const readCopiedText = async () => {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const text = clipboard.readText();
+    if (text.trim()) return text;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  }
+  return '';
+};
+
+const handleDoubleCopy = async () => {
+  const text = await readCopiedText();
+  if (!text) return;
+
+  pendingShortcutText = limitText(text);
+  if (mainWindow) {
+    bringToFront();
+    sendPendingShortcutText();
+  } else {
+    createMainWindow();
+    mainWindow.once('ready-to-show', bringToFront);
+  }
+};
+
+const applyDoubleCopySetting = (enabled) => {
+  if (enabled && !stopDoubleCopy) {
+    stopDoubleCopy = watchDoubleCopy(handleDoubleCopy);
+    if (stopDoubleCopy) console.log('Watching for Cmd+C+C');
+  } else if (!enabled && stopDoubleCopy) {
+    stopDoubleCopy();
+    stopDoubleCopy = null;
+  }
+};
+
 app.whenReady().then(() => {
   createMainWindow();
+  applyDoubleCopySetting(readSettings().doubleCopyTranslate);
 
   const template = [
     {
@@ -138,9 +200,10 @@ app.on('activate', () => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
+  applyDoubleCopySetting(false);
 });
 
-ipcMain.handle('get-settings', () => {
+const readSavedSettings = () => {
   const settingsPath = path.join(app.getPath('userData'), 'settings.json');
   try {
     if (fs.existsSync(settingsPath)) {
@@ -150,12 +213,32 @@ ipcMain.handle('get-settings', () => {
     console.error('Error reading settings:', error);
   }
   return {};
+};
+
+const readSettings = () => {
+  const saved = readSavedSettings();
+  return {
+    museUrl: museTr.DEFAULT_URL,
+    museModel: museTr.DEFAULT_MODEL,
+    doubleCopyTranslate: true,
+    ...saved,
+    apiProvider: saved.apiProvider || 'muse-tr'
+  };
+};
+
+ipcMain.handle('get-settings', () => readSettings());
+
+ipcMain.on('renderer-ready', (event) => {
+  if (event.sender !== mainWindow?.webContents) return;
+  mainWindowReady = true;
+  sendPendingShortcutText();
 });
 
 ipcMain.handle('save-settings', (event, settings) => {
   const settingsPath = path.join(app.getPath('userData'), 'settings.json');
   try {
     fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
+    applyDoubleCopySetting(settings.doubleCopyTranslate);
     return true;
   } catch (error) {
     console.error('Error saving settings:', error);
@@ -168,12 +251,55 @@ ipcMain.handle('open-settings', () => {
   return true;
 });
 
-ipcMain.handle('translate-text', async (event, { text, sourceLang, targetLang, settings }) => {
+const cancelMuseRequest = (webContentsId) => {
+  museRequests.get(webContentsId)?.abort();
+  museRequests.delete(webContentsId);
+};
+
+ipcMain.on('cancel-translation', (event) => cancelMuseRequest(event.sender.id));
+
+const translateWithMuse = async (sender, { requestId, text, sourceLang, targetLang, settings }) => {
+  const senderId = sender.id;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  museRequests.set(senderId, controller);
+  sender.once('destroyed', abort);
+
+  try {
+    return await museTr.translate({
+      text,
+      sourceLang,
+      targetLang,
+      baseUrl: settings.museUrl,
+      model: settings.museModel,
+      signal: controller.signal,
+      onDelta: (delta) => {
+        if (requestId && !controller.signal.aborted && !sender.isDestroyed()) {
+          sender.send('translation-chunk', { requestId, delta });
+        }
+      }
+    });
+  } catch (error) {
+    // A newer request took over, or the window is gone: nobody is waiting for this one.
+    if (controller.signal.aborted) return null;
+    throw error;
+  } finally {
+    if (!sender.isDestroyed()) sender.removeListener('destroyed', abort);
+    if (museRequests.get(senderId) === controller) museRequests.delete(senderId);
+  }
+};
+
+ipcMain.handle('translate-text', async (event, { requestId, text, sourceLang, targetLang, settings }) => {
   const axios = require('axios');
   
   try {
     const { apiProvider, apiKey, apiUrl, model } = settings;
     
+    cancelMuseRequest(event.sender.id);
+    if (apiProvider === 'muse-tr') {
+      return await translateWithMuse(event.sender, { requestId, text, sourceLang, targetLang, settings });
+    }
+
     if (!apiKey) {
       throw new Error('API key not configured');
     }
